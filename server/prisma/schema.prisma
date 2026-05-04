@@ -1,0 +1,94 @@
+// This is your Prisma schema file
+
+generator client {
+
+  provider = "prisma-client-js"
+
+}
+
+datasource db {
+
+  provider = "postgresql"
+
+}
+
+// 1. HIERARCHY
+model Company {
+  id        String   @id @default(uuid())
+  name      String
+  brands    Brand[]
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+}
+
+model Brand {
+  id        String   @id @default(uuid())
+  name      String
+  companyId String
+  company   Company  @relation(fields: [companyId], references: [id])
+  branches  Branch[]
+  createdAt DateTime @default(now())
+}
+
+model Branch {
+  id             String          @id @default(uuid())
+  name           String
+  brandId        String
+  brand          Brand           @relation(fields: [brandId], references: [id])
+  timezone       String          @default("UTC")
+  currency       String          @default("AED")
+  taxNumber      String?
+  serviceCharge  Float           @default(0)
+  isActive       Boolean         @default(true)
+  users          User[]
+  devices        DeviceLicense[] // Per-device licensing
+  createdAt      DateTime        @default(now())
+}
+
+// 2. DEVICE LICENSING
+model DeviceLicense {
+  id           String    @id @default(uuid())
+  deviceId     String    @unique // Unique identifier from the browser/hardware
+  branchId     String
+  branch       Branch    @relation(fields: [branchId], references: [id])
+  licenseKey   String    @unique
+  isActive     Boolean   @default(true)
+  lastUsedAt   DateTime?
+  registeredAt DateTime  @default(now())
+}
+
+// 3. AUTHENTICATION & RBAC
+model User {
+  id           String   @id @default(uuid())
+  email        String   @unique
+  passwordHash String
+  firstName    String
+  lastName     String
+  role         Role     @default(CASHIER)
+  branchId     String?
+  branch       Branch?  @relation(fields: [branchId], references: [id])
+  isActive     Boolean  @default(true)
+  lastLogin    DateTime?
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+  auditLogs    AuditLog[]
+}
+
+enum Role {
+  SUPER_ADMIN     // Company level
+  BRAND_MANAGER   // Brand level
+  BRANCH_MANAGER  // Branch level
+  CASHIER
+  KITCHEN_USER
+  FINANCE_USER
+}
+
+model AuditLog {
+  id        String   @id @default(uuid())
+  userId    String
+  user      User     @relation(fields: [userId], references: [id])
+  action    String   // e.g., "LOGIN", "CREATE_ORDER", "DELETE_ITEM"
+  module    String   // e.g., "AUTH", "INVENTORY"
+  details   Json?    // Store the old/new values
+  createdAt DateTime @default(now())
+}
